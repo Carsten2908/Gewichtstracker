@@ -1,12 +1,12 @@
 // Service Worker: hält die App-Dateien offline vor. Deine Daten liegen NICHT hier,
 // sondern im Speicher des Browsers (localStorage) auf dem Gerät.
 // Bei Änderungen an der App die Versionsnummer erhöhen.
-const CACHE = "gewichtstracker-v1";
+const CACHE = "gewichtstracker-v2";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png",
                "./icon-maskable-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: "reload" })))));
   self.skipWaiting();
 });
 

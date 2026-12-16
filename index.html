@@ -73,6 +73,11 @@ button.arm{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
 .tnav{display:flex;gap:6px}
 .tnav button{min-width:44px;padding:0 12px}
 #tSub{margin:6px 0 4px}
+.cnt{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px 0 4px}
+.seg{display:flex;border:2px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent;color:var(--ink);min-width:48px;padding:0 10px}
+.seg button+button{border-left:2px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--accInk)}
 .ses{display:grid;grid-template-columns:52px minmax(0,1fr) 84px;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
 .tick{width:52px;height:52px;min-height:52px;padding:0;border-radius:50%;background:transparent;color:var(--line);border:2px solid var(--line);font-size:24px;display:grid;place-items:center}
 .tick[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
@@ -182,6 +187,13 @@ summary{cursor:pointer;font-size:26px;min-height:44px}
         </div>
       </div>
       <p class="hint" id="tSub"></p>
+      <div class="cnt">
+        <span class="hint">Läufe in dieser Woche</span>
+        <div class="seg" id="cntSeg" role="group" aria-label="Anzahl Läufe in dieser Woche">
+          <button type="button" data-n="1">1</button><button type="button" data-n="2">2</button><button type="button" data-n="3">3</button><button type="button" data-n="4">4</button>
+        </div>
+        <button type="button" class="ghost" id="cntAll">Für alle folgenden Wochen</button>
+      </div>
       <div id="sessions"></div>
       <div class="paces">
         <div><b>Locker 7:15–7:45</b>unterhalten geht gut</div>
@@ -192,7 +204,7 @@ summary{cursor:pointer;font-size:26px;min-height:44px}
       <h3>Kilometer pro Woche</h3>
       <div id="kmBars"></div>
       <p class="hint" id="tTotal"></p>
-      <p class="hint">Haken setzen, wenn ein Lauf erledigt ist. Die km sind vorgeschlagen, eigene Werte einfach eintragen. Ziel in Woche 17: 10 km unter 60 Minuten. Die Aktivität in den Einstellungen bleibt gleich – das Laufen kommt beim Abnehmen oben drauf.</p>
+      <p class="hint">Läufe pro Woche: bei 1 nur der lange Lauf C, bei 2 kommt Lauf B (Tempo) dazu, bei 3 der volle Plan, bei 4 zusätzlich ein lockerer Lauf D. Haken setzen, wenn ein Lauf erledigt ist. Die km sind vorgeschlagen, eigene Werte einfach eintragen. Ziel in Woche 17: 10 km unter 60 Minuten. Die Aktivität in den Einstellungen bleibt gleich – das Laufen kommt beim Abnehmen oben drauf.</p>
     </section>
 
     <section class="block">
@@ -266,7 +278,7 @@ const nextMonday = n => n + (7 - (n + 3) % 7) % 7;                    // Tag 0 =
 
 // ---------- Speicher (nur auf diesem Gerät) ----------
 function clean(x) {
-  const o = { settings: null, entries: {}, training: {}, lastBackup: null };
+  const o = { settings: null, entries: {}, training: {}, weekCount: {}, lastBackup: null };
   if (!x || typeof x !== "object") return o;
   if (typeof x.lastBackup === "string" && RX_DATE.test(x.lastBackup)) o.lastBackup = x.lastBackup;
   const s = x.settings;
@@ -278,8 +290,10 @@ function clean(x) {
   }
   for (const [d, w] of Object.entries(x.entries || {})) if (RX_DATE.test(d) && typeof w === "number" && w >= 30 && w <= 300) o.entries[d] = w;
   for (const [id, t] of Object.entries(x.training || {}))
-    if (/^w\d{2}-[ABC]$/.test(id) && t && typeof t === "object")
+    if (/^w\d{2}-[ABCD]$/.test(id) && t && typeof t === "object")
       o.training[id] = { done: t.done === true, km: typeof t.km === "number" && isFinite(t.km) ? t.km : null };
+  for (const [w, n] of Object.entries(x.weekCount || {}))
+    if (/^\d{1,2}$/.test(w) && +w >= 1 && +w <= 17 && Number.isInteger(n) && n >= 1 && n <= 4) o.weekCount[w] = n;
   return o;
 }
 function load() { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return clean(null); } }
@@ -354,17 +368,29 @@ const PLAN = [
   ["40 min locker", 5.3, "10 min ein, 4× 1 km Intervall mit 2 min Traben, 5 min aus", 6.8, "50 min locker", 6.7],
   [ST(30), 4.2, "Pause: 2 Tage vor dem Ziellauf nicht laufen", 0, "Ziellauf: 10 km unter 60 min – erst 6:05, ab km 3 auf 6:00", 10],
 ];
-const PHASES = ["Umstellen auf 3 Läufe", "Tempo aufbauen", "Ausbau", "Ziellauf vorbereiten"];
+const PHASES = ["Grundlage", "Tempo aufbauen", "Ausbau", "Ziellauf vorbereiten"];
 const LIGHT = new Set([4, 8, 12, 16]);
 const planStart = () => dn(S().planStart || isoOf(nextMonday(todayN())));
 const weekOfToday = () => Math.floor((todayN() - planStart()) / 7) + 1;
 const clampW = w => Math.max(1, Math.min(17, w));
 let tWeek = 1;
 const sid = (w, k) => `w${String(w).padStart(2, "0")}-${k}`;
-const sessions = w => { const r = PLAN[w - 1]; return [["A", "Lauf A", r[0], r[1]], ["B", "Lauf B", r[2], r[3]], ["C", "Lauf C · lang", r[4], r[5]]]; };
+// Alle möglichen Einheiten einer Woche; D = zusätzlicher lockerer Lauf (nicht in der Ziellauf-Woche)
+const allSessions = w => {
+  const r = PLAN[w - 1], list = [["A", "Lauf A", r[0], r[1]], ["B", "Lauf B", r[2], r[3]], ["C", "Lauf C · lang", r[4], r[5]]];
+  if (w < 17) list.push(["D", "Lauf D · zusätzlich", r[0].replace(" + 4 Steigerungen", ""), r[1]]);
+  return list;
+};
+const PRIO = ["C", "B", "A", "D"];                                  // was bei weniger Läufen bleibt
+const runKeys = w => { const all = allSessions(w); return PRIO.filter(k => { const s = all.find(x => x[0] === k); return s && s[3] > 0; }); };
+const countOf = w => Math.min(D.weekCount[w] || 3, runKeys(w).length);
+const chosen = w => new Set(runKeys(w).slice(0, countOf(w)));
+const isDone = (w, k) => (D.training[sid(w, k)] || {}).done === true;
+// Angezeigt: gewählte Läufe, Pausen und bereits abgehakte Läufe (damit nichts verschwindet)
+const sessions = w => { const c = chosen(w); return allSessions(w).filter(([k, , , est]) => !est || c.has(k) || isDone(w, k)); };
 const doneKm = (w, k, est) => { const x = D.training[sid(w, k)]; return x && x.done ? (typeof x.km === "number" ? x.km : est) : 0; };
 const weekKm = w => sessions(w).reduce((s, x) => s + doneKm(w, x[0], x[3]), 0);
-const planKm = w => sessions(w).reduce((s, x) => s + x[3], 0);
+const planKm = w => { const c = chosen(w); return allSessions(w).reduce((s, x) => s + (c.has(x[0]) ? x[3] : 0), 0); };
 
 // ---------- Darstellung ----------
 function render() {
@@ -412,6 +438,12 @@ function renderTraining(force) {
   $("tTitle").textContent = `Laufplan · Woche ${w} von 17`;
   $("tSub").textContent = `${PHASES[Math.min(3, Math.floor((w - 1) / 4))]}${LIGHT.has(w) ? " · leichte Woche" : ""} · ab ${fd(start, { weekday: "short", day: "2-digit", month: "2-digit" })}${note} · ${fmt(weekKm(w))} von ca. ${fmt(planKm(w), 0)} km`;
   $("tPrev").disabled = w <= 1; $("tNext").disabled = w >= 17;
+  const maxRuns = runKeys(w).length, cnt = countOf(w);
+  for (const b of $("cntSeg").querySelectorAll("button")) {
+    const n = +b.dataset.n;
+    b.setAttribute("aria-pressed", String(n === cnt)); b.disabled = n > maxRuns;
+  }
+  $("cntAll").disabled = w >= 17;
   const typing = box.contains(document.activeElement) && document.activeElement.tagName === "INPUT";
   if (force || !typing) {
     box.innerHTML = sessions(w).map(([k, lab, txt, est]) => {
@@ -595,6 +627,16 @@ $("sessions").addEventListener("change", ev => {
   D.training[id] = { done: true, km: Math.round(v * 10) / 10 };
   if (persist()) renderTraining(true);
 });
+$("cntSeg").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-n]"); if (!b || b.disabled) return;
+  D.weekCount[tWeek] = +b.dataset.n;
+  if (persist()) renderTraining(true);
+});
+$("cntAll").addEventListener("click", () => {
+  const n = D.weekCount[tWeek] || 3;
+  for (let w = tWeek; w <= 17; w++) D.weekCount[w] = n;
+  if (persist()) { renderTraining(true); toast(`${n} Läufe pro Woche ab Woche ${tWeek} übernommen.`); }
+});
 $("tPrev").addEventListener("click", () => { tWeek = clampW(tWeek - 1); renderTraining(true); });
 $("tNext").addEventListener("click", () => { tWeek = clampW(tWeek + 1); renderTraining(true); });
 $("tNow").addEventListener("click", () => { tWeek = clampW(weekOfToday()); renderTraining(true); });
@@ -662,7 +704,14 @@ $("uP").value = isoOf(nextMonday(todayN()));
 showApp();
 new ResizeObserver(() => { if (D.settings) drawChart(); }).observe($("chartBox"));
 window.addEventListener("storage", e => { if (e.key === KEY) { D = load(); showApp(); } });
-if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  // Neue App-Version: Hinweis zeigen statt mitten in der Eingabe neu zu laden
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (hadController) toast("Neue Version der App geladen.", "Neu starten", () => location.reload());
+  });
+  navigator.serviceWorker.register("sw.js").then(r => r.update()).catch(() => {});
+}
 }
 </script>
 </body>

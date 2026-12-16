@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gewichtstracker</title>
+<meta name="theme-color" content="#ff4a1c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Gewicht">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{color-scheme:light dark;--bg:#ffffff;--ink:#111111;--mute:#6b6460;--line:#e8e4e1;--acc:#ff4a1c;--accInk:#120d0b;--field:#ffffff;--soft:#ffb39f}
+@media(prefers-color-scheme:dark){:root{--bg:#120d0b;--ink:#f3efe9;--mute:#a59d97;--line:#2b2420;--field:#1d1714;--soft:#8a3520}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3,.big,.num,summary{font-family:"Roboto Condensed","Arial Narrow",system-ui,sans-serif;font-stretch:condensed;font-weight:800;line-height:1.05}
+h2{font-size:26px;margin:0 0 12px}
+h3{font-size:21px;margin:6px 0 10px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button:disabled{opacity:.4}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;padding:0 12px;border:2px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink);width:100%}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.hint{color:var(--mute);font-size:14px}
+
+.hero{background:var(--acc);color:var(--accInk);padding-top:env(safe-area-inset-top)}
+.hero .wrap{padding-block:18px 26px;display:grid;gap:18px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:end}
+.top{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.top h1{font-size:34px;margin:0}
+.lbl{font-size:15px;font-weight:500}
+.big{font-size:clamp(76px,17vw,132px);letter-spacing:-1px}
+.big small{font-size:.38em;margin-left:6px}
+.sub{font-size:15px}
+.bar{height:12px;background:rgba(18,13,11,.18);border-radius:6px;overflow:hidden;margin-top:12px}
+.bar div{height:100%;background:var(--accInk);width:0;transition:width .5s}
+form.entry{background:var(--bg);color:var(--ink);border-radius:16px;padding:16px;display:grid;gap:12px}
+form.entry .row{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px}
+form.entry .row button{padding:0;font-size:22px}
+#w{font-size:30px;font-weight:700;text-align:center}
+#msg{font-size:14px;min-height:1.3em;margin:0}
+@media(max-width:720px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-bottom:2px solid var(--ink)}
+.kpi{padding:16px 14px 16px 0;border-top:1px solid var(--line)}
+.kpi .num{font-size:36px}
+.kpi .k{font-size:14px;color:var(--mute)}
+.kpi .s{font-size:13.5px;color:var(--mute)}
+.kpi.hot .num{color:var(--acc)}
+.nudge{display:none;margin-top:16px;padding:12px 14px;border-left:4px solid var(--acc);background:var(--field);gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+
+section.block{padding-block:26px}
+#chartBox{width:100%;height:340px}
+svg{display:block;width:100%;height:100%}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px}
+@media(max-width:800px){.cols{grid-template-columns:minmax(0,1fr)}}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mute);font-weight:500;font-size:14px}
+td button{min-height:36px;padding:0 10px;font-size:14px}
+button.arm{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.dn{color:var(--acc);font-weight:600}.up{color:var(--mute)}
+.list{max-height:420px;overflow-y:auto}
+
+.thead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.thead h2{margin:0}
+.tnav{display:flex;gap:6px}
+.tnav button{min-width:44px;padding:0 12px}
+#tSub{margin:6px 0 4px}
+.ses{display:grid;grid-template-columns:52px minmax(0,1fr) 84px;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.tick{width:52px;height:52px;min-height:52px;padding:0;border-radius:50%;background:transparent;color:var(--line);border:2px solid var(--line);font-size:24px;display:grid;place-items:center}
+.tick[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.tick.rest{color:var(--mute)}
+.ses .t{font-weight:600}
+.ses .d{font-size:15px}
+.ses.done .d{color:var(--mute)}
+.ses .km{font-size:12.5px}
+.ses .km input{text-align:right;padding:0 8px}
+.paces{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:16px 0 24px}
+.paces div{border-left:4px solid var(--acc);padding:2px 10px;font-size:14px;color:var(--mute)}
+.paces b{display:block;font-size:16px;color:var(--ink)}
+.kb{display:grid;grid-template-columns:82px minmax(0,1fr) 78px;gap:10px;align-items:center;font-size:13.5px;padding:3px 0}
+.kb>span:last-child{text-align:right;white-space:nowrap}
+.kb .tr{position:relative;height:14px;background:var(--line);border-radius:7px;overflow:hidden}
+.kb .pl{position:absolute;inset:0 auto 0 0;background:var(--soft);opacity:.6}
+.kb .dk{position:absolute;inset:0 auto 0 0;background:var(--acc)}
+.kb.cur{font-weight:700}
+
+details{border-top:2px solid var(--ink);padding-block:14px}
+summary{cursor:pointer;font-size:26px;min-height:44px}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:12px}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.filebtn{position:relative;overflow:hidden;display:inline-grid;place-items:center;min-height:44px;padding:0 16px;border-radius:10px;border:2px solid var(--line);font-weight:600;color:var(--ink);cursor:pointer}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;max-width:calc(100% - 24px);z-index:5}
+#toast button{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+
+#setup{display:none}
+#setup .hero .wrap{grid-template-columns:minmax(0,1fr);align-items:start}
+#setup form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;padding-block:22px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:600px){table{font-size:14px}}
+</style>
+</head>
+<body>
+
+<!-- Ersteinrichtung -->
+<div id="setup">
+  <header class="hero"><div class="wrap">
+    <h1>Gewichtstracker einrichten</h1>
+    <p class="sub" style="margin:0">Deine Angaben werden nur auf diesem Gerät gespeichert – nicht im Internet.</p>
+  </div></header>
+  <main class="wrap">
+    <form id="setupForm" autocomplete="off">
+      <label>Größe (cm) <input id="uH" inputmode="decimal" required></label>
+      <label>Alter <input id="uA" inputmode="numeric" required></label>
+      <label>Geschlecht <select id="uX"><option value="m">männlich</option><option value="w">weiblich</option></select></label>
+      <label>Aktuelles Gewicht (kg) <input id="uW" inputmode="decimal" required></label>
+      <label>Zielgewicht (kg) <input id="uG" inputmode="decimal" required></label>
+      <label>Aktivität <select id="uAct">
+        <option value="1.2">1,2 · Büro, kaum Sport</option>
+        <option value="1.3" selected>1,3 · Büro + 1× Sport/Woche</option>
+        <option value="1.375">1,375 · 2–3× Sport/Woche</option>
+        <option value="1.55">1,55 · 4–5× Sport/Woche</option></select></label>
+      <label>Kaloriendefizit pro Tag <select id="uD">
+        <option value="300">300 kcal · ≈ 0,3 kg/Woche</option>
+        <option value="500" selected>500 kcal · ≈ 0,5 kg/Woche</option>
+        <option value="750">750 kcal · ≈ 0,75 kg/Woche</option></select></label>
+      <label>Laufplan startet am (Montag) <input type="date" id="uP" required></label>
+      <div class="actions" style="grid-column:1/-1">
+        <button type="submit">Los geht's</button>
+        <span class="filebtn">Sicherung laden<input type="file" accept=".json,application/json" class="importFile"></span>
+        <span class="hint" id="uMsg"></span>
+      </div>
+    </form>
+  </main>
+</div>
+
+<!-- App -->
+<div id="app" style="display:none">
+  <header class="hero">
+    <div class="wrap">
+      <div class="top"><h1>Gewichtstracker</h1><span class="sub">nur auf diesem Gerät</span></div>
+      <div>
+        <div class="lbl">Aktuell · Durchschnitt 7 Tage</div>
+        <div class="big" id="cur">–</div>
+        <div class="sub" id="curSub">Noch keine Messung</div>
+        <div class="bar"><div id="prog"></div></div>
+        <div class="sub" id="progSub"></div>
+      </div>
+      <form class="entry" id="f" autocomplete="off">
+        <label>Datum <input type="date" id="d" required></label>
+        <label for="w">Gewicht in kg</label>
+        <div class="row">
+          <button type="button" class="ghost" id="minus" aria-label="0,1 kg weniger">−</button>
+          <input id="w" inputmode="decimal" placeholder="0,0" aria-label="Gewicht in kg">
+          <button type="button" class="ghost" id="plus" aria-label="0,1 kg mehr">+</button>
+        </div>
+        <button type="submit">Speichern</button>
+        <p id="msg"></p>
+      </form>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="nudge" id="nudge"><span id="nudgeTxt"></span><button type="button" class="exportBtn">Jetzt sichern</button></div>
+    <div class="kpis" id="kpis"></div>
+
+    <section class="block">
+      <div class="thead">
+        <h2 id="tTitle">Laufplan</h2>
+        <div class="tnav">
+          <button type="button" class="ghost" id="tPrev" aria-label="Vorige Woche">‹</button>
+          <button type="button" class="ghost" id="tNow">Diese Woche</button>
+          <button type="button" class="ghost" id="tNext" aria-label="Nächste Woche">›</button>
+        </div>
+      </div>
+      <p class="hint" id="tSub"></p>
+      <div id="sessions"></div>
+      <div class="paces">
+        <div><b>Locker 7:15–7:45</b>unterhalten geht gut</div>
+        <div><b>Zügig 6:00–6:15</b>nur kurze Sätze</div>
+        <div><b>Intervall 5:40–5:50</b>anstrengend, kontrolliert</div>
+        <div><b>Steigerung</b>20 s locker schneller bis ca. 5:00</div>
+      </div>
+      <h3>Kilometer pro Woche</h3>
+      <div id="kmBars"></div>
+      <p class="hint" id="tTotal"></p>
+      <p class="hint">Haken setzen, wenn ein Lauf erledigt ist. Die km sind vorgeschlagen, eigene Werte einfach eintragen. Ziel in Woche 17: 10 km unter 60 Minuten. Die Aktivität in den Einstellungen bleibt gleich – das Laufen kommt beim Abnehmen oben drauf.</p>
+    </section>
+
+    <section class="block">
+      <h2 id="chartTitle">Verlauf</h2>
+      <div id="chartBox"><svg id="chart" role="img" aria-label="Gewichtsverlauf mit Ziellinie"></svg></div>
+    </section>
+
+    <section class="block cols">
+      <div>
+        <h2>Wochen</h2>
+        <div class="list"><table id="weeks"></table></div>
+      </div>
+      <div>
+        <h2>Einträge</h2>
+        <div class="list"><table id="entries"></table></div>
+        <p><button type="button" class="ghost" id="copyCsv">Als CSV kopieren</button> <span class="hint" id="copyMsg"></span></p>
+      </div>
+    </section>
+
+    <details id="setDetails">
+      <summary>Einstellungen &amp; Sicherung</summary>
+      <form class="set" id="sf" autocomplete="off">
+        <label>Größe (cm) <input id="sH" inputmode="decimal"></label>
+        <label>Alter <input id="sA" inputmode="numeric"></label>
+        <label>Geschlecht <select id="sX"><option value="m">männlich</option><option value="w">weiblich</option></select></label>
+        <label>Aktivität <select id="sAct">
+          <option value="1.2">1,2 · Büro, kaum Sport</option>
+          <option value="1.3">1,3 · Büro + 1× Sport/Woche</option>
+          <option value="1.375">1,375 · 2–3× Sport/Woche</option>
+          <option value="1.55">1,55 · 4–5× Sport/Woche</option>
+          <option value="1.725">1,725 · sehr aktiv</option></select></label>
+        <label>Zielgewicht (kg) <input id="sG" inputmode="decimal"></label>
+        <label>Kaloriendefizit pro Tag <select id="sD">
+          <option value="300">300 kcal · ≈ 0,3 kg/Woche</option>
+          <option value="500">500 kcal · ≈ 0,5 kg/Woche</option>
+          <option value="750">750 kcal · ≈ 0,75 kg/Woche</option></select></label>
+        <label>Laufplan-Start (Montag) <input type="date" id="sP"></label>
+        <div class="actions"><button type="submit">Übernehmen</button><span class="hint" id="sMsg"></span></div>
+      </form>
+      <h3 style="margin-top:22px">Sicherung</h3>
+      <p class="hint">Deine Daten liegen nur in diesem Browser. Sichere sie ab und zu als Datei, z. B. in deine private Cloud – sonst sind sie weg, wenn du die Browserdaten löschst oder das Handy wechselst.</p>
+      <div class="actions">
+        <button type="button" class="exportBtn">Sicherung speichern</button>
+        <span class="filebtn">Sicherung laden<input type="file" accept=".json,application/json" class="importFile"></span>
+        <button type="button" class="ghost" id="wipe">Alle Daten löschen</button>
+      </div>
+      <p class="hint" id="backupInfo"></p>
+      <p class="hint">Bedarf nach Mifflin-St-Jeor mit deinem aktuellen 7-Tage-Durchschnitt – das Kalorienziel sinkt automatisch, wenn du abnimmst. Am besten morgens nach dem Aufstehen wiegen.</p>
+    </details>
+    <p style="padding-bottom:calc(40px + env(safe-area-inset-bottom))"></p>
+  </main>
+</div>
+
+<div id="toast" role="status"><span id="toastTxt"></span><button type="button" id="toastBtn">Rückgängig</button></div>
+
+<script>
+{
+const DAY = 864e5, KPK = 7000, KEY = "gewichtstracker-v1";
+const RX_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DEF = { height: 180, age: 35, sex: "m", activity: 1.3, goal: 80, deficit: 500, planStart: "" };
+
+const $ = id => document.getElementById(id);
+const dn = s => Math.round(Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) / DAY);
+const isoOf = n => new Date(n * DAY).toISOString().slice(0, 10);       // n ist ein UTC-Tagesindex
+const todayN = () => { const d = new Date(); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY); };
+const fmt = (x, d = 1) => x.toLocaleString("de-DE", { minimumFractionDigits: d, maximumFractionDigits: d });
+const fd = (n, o = { day: "2-digit", month: "2-digit", year: "numeric" }) => new Date(n * DAY).toLocaleDateString("de-DE", { ...o, timeZone: "UTC" });
+const num = s => parseFloat(String(s).trim().replace(",", "."));
+const sign = d => d < 0 ? "−" : d > 0 ? "+" : "±";
+const nextMonday = n => n + (7 - (n + 3) % 7) % 7;                    // Tag 0 = Do, 1.1.1970
+
+// ---------- Speicher (nur auf diesem Gerät) ----------
+function clean(x) {
+  const o = { settings: null, entries: {}, training: {}, lastBackup: null };
+  if (!x || typeof x !== "object") return o;
+  if (typeof x.lastBackup === "string" && RX_DATE.test(x.lastBackup)) o.lastBackup = x.lastBackup;
+  const s = x.settings;
+  if (s && typeof s === "object") {
+    o.settings = { ...DEF };
+    for (const k of ["height", "age", "activity", "goal", "deficit"]) if (typeof s[k] === "number" && isFinite(s[k])) o.settings[k] = s[k];
+    if (s.sex === "m" || s.sex === "w") o.settings.sex = s.sex;
+    o.settings.planStart = typeof s.planStart === "string" && RX_DATE.test(s.planStart) ? s.planStart : isoOf(nextMonday(todayN()));
+  }
+  for (const [d, w] of Object.entries(x.entries || {})) if (RX_DATE.test(d) && typeof w === "number" && w >= 30 && w <= 300) o.entries[d] = w;
+  for (const [id, t] of Object.entries(x.training || {}))
+    if (/^w\d{2}-[ABC]$/.test(id) && t && typeof t === "object")
+      o.training[id] = { done: t.done === true, km: typeof t.km === "number" && isFinite(t.km) ? t.km : null };
+  return o;
+}
+function load() { try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return clean(null); } }
+let D = load();
+let storageOk = true;
+function persist() {
+  try { localStorage.setItem(KEY, JSON.stringify(D)); storageOk = true; }
+  catch (e) { storageOk = false; toast("Speichern fehlgeschlagen – privater Modus oder Speicher voll?"); return false; }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  return true;
+}
+const S = () => D.settings || DEF;
+
+// ---------- Berechnung ----------
+function series() {
+  const p = Object.entries(D.entries).map(([d, w]) => ({ d, n: dn(d), w })).sort((a, b) => a.n - b.n);
+  for (const x of p) {
+    const win = p.filter(q => q.n <= x.n && q.n > x.n - 7);
+    x.avg = win.reduce((s, q) => s + q.w, 0) / win.length;
+  }
+  return p;
+}
+function kcal(w) {
+  const s = S(), bmr = 10 * w + 6.25 * s.height - 5 * s.age + (s.sex === "w" ? -161 : 5), tdee = bmr * s.activity;
+  return { tdee, target: Math.round((tdee - s.deficit) / 10) * 10 };
+}
+function trend(p) {
+  if (!p.length) return null;
+  const last = p[p.length - 1].n, win = p.filter(x => x.n > last - 28);
+  if (win.length < 3 || win[win.length - 1].n - win[0].n < 7) return null;
+  const mx = win.reduce((s, x) => s + x.n, 0) / win.length, my = win.reduce((s, x) => s + x.w, 0) / win.length;
+  let a = 0, b = 0;
+  for (const x of win) { a += (x.n - mx) * (x.w - my); b += (x.n - mx) ** 2; }
+  const slope = a / b;
+  return { slope, at: n => my + slope * (n - mx), last };
+}
+function isoWeek(n) {
+  const wd = (new Date(n * DAY).getUTCDay() + 6) % 7, thu = n - wd + 3;
+  const y = new Date(thu * DAY).getUTCFullYear();
+  return { y, wk: Math.floor((thu - dn(y + "-01-01")) / 7) + 1, mon: n - wd };
+}
+function goalDates(p) {
+  const s = S(), weekly = s.deficit * 7 / KPK, last = p[p.length - 1], first = p[0], t = trend(p);
+  const left = last.avg - s.goal;
+  const plan = left > 0 ? last.n + Math.ceil(left / weekly * 7) : null;
+  const tr = t && t.slope < -0.005 && t.at(t.last) > s.goal ? t.last + Math.ceil((t.at(t.last) - s.goal) / -t.slope) : null;
+  const planLine = first.w > s.goal ? first.n + Math.ceil((first.w - s.goal) / weekly * 7) : null;
+  return { weekly, t, left, plan, tr, planLine };
+}
+
+// ---------- Laufplan ----------
+const IV3 = n => `10 min ein, ${n}× 3 min Intervall mit 2 min Traben, 5 min aus`;
+const IVK = n => `10 min ein, ${n}× 1 km Intervall mit 2 min Traben, 5 min aus`;
+const ST = m => `${m} min locker + 4 Steigerungen`;
+// [Lauf A, km, Lauf B, km, Lauf C, km]  (km = Schätzung)
+const PLAN = [
+  ["30 min locker", 4, "30 min locker", 4, "60 min locker", 8],
+  ["35 min locker", 4.7, ST(35), 4.7, "65 min locker", 8.7],
+  ["40 min locker", 5.3, IV3(5), 5.6, "70 min locker", 9.3],
+  ["30 min locker", 4, "30 min locker", 4, "50 min locker", 6.7],
+  ["40 min locker", 5.3, IV3(6), 6.3, "75 min locker", 10],
+  ["45 min locker", 6, "10 min ein, 2× 10 min zügig mit 3 min Traben, 5 min aus", 5.8, "80 min locker", 10.7],
+  ["45 min locker", 6, "10 min ein, 2× 12 min zügig mit 3 min Traben, 5 min aus", 6.5, "85 min locker", 11.3],
+  ["35 min locker", 4.7, ST(30), 4, "60 min locker", 8],
+  ["45 min locker", 6, IVK(5), 8.1, "90 min locker", 12],
+  ["50 min locker", 6.7, "10 min ein, 25 min zügig am Stück, 5 min aus", 6.1, "90 min locker", 12],
+  ["50 min locker", 6.7, IVK(6), 9.3, "90 min locker", 12],
+  ["35 min locker", 4.7, ST(30), 4, "60 min locker", 8],
+  ["50 min locker", 6.7, "10 min ein, 2× 15 min mit 6:00 min/km, 3 min Traben, 5 min aus", 7.4, "90 min locker", 12],
+  ["50 min locker", 6.7, "10 min ein, 30 min mit 6:00–6:05 min/km, 5 min aus", 7, "80 min locker", 10.7],
+  ["45 min locker", 6, "Testlauf: 10 min ein, 5 km mit 6:00 min/km, 5 min aus", 7, "75 min locker", 10],
+  ["40 min locker", 5.3, "10 min ein, 4× 1 km Intervall mit 2 min Traben, 5 min aus", 6.8, "50 min locker", 6.7],
+  [ST(30), 4.2, "Pause: 2 Tage vor dem Ziellauf nicht laufen", 0, "Ziellauf: 10 km unter 60 min – erst 6:05, ab km 3 auf 6:00", 10],
+];
+const PHASES = ["Umstellen auf 3 Läufe", "Tempo aufbauen", "Ausbau", "Ziellauf vorbereiten"];
+const LIGHT = new Set([4, 8, 12, 16]);
+const planStart = () => dn(S().planStart || isoOf(nextMonday(todayN())));
+const weekOfToday = () => Math.floor((todayN() - planStart()) / 7) + 1;
+const clampW = w => Math.max(1, Math.min(17, w));
+let tWeek = 1;
+const sid = (w, k) => `w${String(w).padStart(2, "0")}-${k}`;
+const sessions = w => { const r = PLAN[w - 1]; return [["A", "Lauf A", r[0], r[1]], ["B", "Lauf B", r[2], r[3]], ["C", "Lauf C · lang", r[4], r[5]]]; };
+const doneKm = (w, k, est) => { const x = D.training[sid(w, k)]; return x && x.done ? (typeof x.km === "number" ? x.km : est) : 0; };
+const weekKm = w => sessions(w).reduce((s, x) => s + doneKm(w, x[0], x[3]), 0);
+const planKm = w => sessions(w).reduce((s, x) => s + x[3], 0);
+
+// ---------- Darstellung ----------
+function render() {
+  const p = series();
+  renderHero(p); renderKpis(p); renderTraining(true); drawChart(); renderWeeks(p); renderEntries(p); renderBackup();
+}
+function renderHero(p) {
+  const s = S();
+  if (!p.length) {
+    $("cur").textContent = "–"; $("curSub").textContent = "Noch keine Messung – trag dein erstes Gewicht ein.";
+    $("prog").style.width = "0"; $("progSub").textContent = ""; return;
+  }
+  const first = p[0], last = p[p.length - 1], cur = last.avg;
+  $("cur").innerHTML = `${fmt(cur)}<small>kg</small>`;
+  $("curSub").textContent = `Letzte Messung ${fmt(last.w)} kg am ${fd(last.n, { weekday: "short", day: "2-digit", month: "2-digit" })}`;
+  const total = first.w - s.goal, lost = first.w - cur;
+  const pct = total > 0 ? Math.max(0, Math.min(100, lost / total * 100)) : 100;
+  $("prog").style.width = pct + "%";
+  $("progSub").textContent = `${fmt(pct, 0)} % des Wegs von ${fmt(first.w)} auf ${fmt(s.goal)} kg`;
+  $("w").placeholder = fmt(last.w);
+}
+function kpi(k, v, s, hot) { return `<div class="kpi${hot ? " hot" : ""}"><div class="k">${k}</div><div class="num">${v}</div><div class="s">${s}</div></div>`; }
+function renderKpis(p) {
+  const s = S();
+  if (!p.length) { $("kpis").innerHTML = ""; $("chartTitle").textContent = "Verlauf"; return; }
+  const first = p[0], cur = p[p.length - 1].avg, h = s.height / 100, k = kcal(cur), g = goalDates(p);
+  const lost = first.w - cur;
+  let when, whenSub;
+  if (g.left <= 0) { when = "Geschafft"; whenSub = `Ziel ${fmt(s.goal)} kg erreicht`; }
+  else if (g.tr) { when = fd(g.tr); whenSub = `nach Trend (${fmt(-g.t.slope * 7, 2)} kg/Woche) · Plan: ${fd(g.plan)}`; }
+  else { when = fd(g.plan); whenSub = g.t ? "nach Plan · Trend zeigt gerade keine Abnahme" : `nach Plan (${fmt(g.weekly, 2)} kg/Woche) · Trend ab ca. 1 Woche Messungen`; }
+  $("kpis").innerHTML =
+    kpi("Abgenommen", `${lost > 0 ? "−" : lost < 0 ? "+" : ""}${fmt(Math.abs(lost))} kg`, `seit ${fd(first.n)}`, lost > 0) +
+    kpi("Noch bis zum Ziel", `${fmt(Math.max(0, g.left))} kg`, `Ziel ${fmt(s.goal)} kg`) +
+    kpi("Kalorienziel pro Tag", `${k.target.toLocaleString("de-DE")} kcal`, `Bedarf ≈ ${Math.round(k.tdee).toLocaleString("de-DE")} − ${s.deficit} Defizit`, true) +
+    kpi("BMI", fmt(cur / (h * h)), `Ziel-BMI ${fmt(s.goal / (h * h))}`) +
+    kpi("Ziel erreicht ca.", when, whenSub);
+  $("chartTitle").textContent = g.left <= 0 ? "Ziel erreicht"
+    : g.tr ? `Nach deinem Trend bei ${fmt(s.goal, 0)} kg am ${fd(g.tr, { day: "numeric", month: "long" })}`
+    : `Nach Plan bei ${fmt(s.goal, 0)} kg am ${fd(g.plan, { day: "numeric", month: "long" })}`;
+}
+function renderTraining(force) {
+  const box = $("sessions"), w = tWeek, cw = weekOfToday(), ps = planStart(), start = ps + (w - 1) * 7;
+  const note = cw < 1 ? ` · Start am Montag, ${fd(ps, { day: "2-digit", month: "2-digit" })}` : cw > 17 ? " · Plan abgeschlossen" : w === cw ? " · diese Woche" : "";
+  $("tTitle").textContent = `Laufplan · Woche ${w} von 17`;
+  $("tSub").textContent = `${PHASES[Math.min(3, Math.floor((w - 1) / 4))]}${LIGHT.has(w) ? " · leichte Woche" : ""} · ab ${fd(start, { weekday: "short", day: "2-digit", month: "2-digit" })}${note} · ${fmt(weekKm(w))} von ca. ${fmt(planKm(w), 0)} km`;
+  $("tPrev").disabled = w <= 1; $("tNext").disabled = w >= 17;
+  const typing = box.contains(document.activeElement) && document.activeElement.tagName === "INPUT";
+  if (force || !typing) {
+    box.innerHTML = sessions(w).map(([k, lab, txt, est]) => {
+      const x = D.training[sid(w, k)] || {}, done = x.done === true;
+      if (!est) return `<div class="ses" data-k="${k}"><span class="tick rest" aria-hidden="true">–</span><div><div class="t">${lab}</div><div class="d">${txt}</div></div><span></span></div>`;
+      const km = done && typeof x.km === "number" ? fmt(x.km) : "";
+      return `<div class="ses${done ? " done" : ""}" data-k="${k}"><button type="button" class="tick" aria-pressed="${done}" aria-label="${lab} erledigt">✓</button>` +
+        `<div><div class="t">${lab}</div><div class="d">${txt}</div></div>` +
+        `<label class="km">km<input inputmode="decimal" value="${km}" placeholder="${fmt(est)}" aria-label="${lab} Kilometer"></label></div>`;
+    }).join("");
+  }
+  $("kmBars").innerHTML = PLAN.map((r, i) => {
+    const n = i + 1, p = planKm(n), d = weekKm(n);
+    return `<div class="kb${n === cw ? " cur" : ""}"><span>W${n} <span class="hint">${fd(ps + i * 7, { day: "2-digit", month: "2-digit" })}</span></span>` +
+      `<div class="tr"><div class="pl" style="width:${p / 30 * 100}%"></div><div class="dk" style="width:${Math.min(d, 30) / 30 * 100}%"></div></div>` +
+      `<span>${d ? fmt(d) : "–"} / ${fmt(p, 0)}</span></div>`;
+  }).join("");
+  let tot = 0; for (let n = 1; n <= 17; n++) tot += weekKm(n);
+  const p = series(), wt = p.length ? p[p.length - 1].avg : 80;
+  $("tTotal").textContent = tot ? `Bisher im Plan gelaufen: ${fmt(tot)} km · ≈ ${Math.round(tot * wt).toLocaleString("de-DE")} kcal zusätzlich verbrannt` : "Noch keine Läufe abgehakt.";
+}
+function drawChart() {
+  const svg = $("chart"), W = svg.clientWidth || 360, H = svg.clientHeight || 340, s = S();
+  const p = series();
+  if (!p.length) { svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" text-anchor="middle" fill="currentColor" opacity=".5">Noch keine Daten</text>`; return; }
+  const m = { l: 34, r: 12, t: 14, b: 28 };
+  const first = p[0], last = p[p.length - 1], g = goalDates(p);
+  const x0 = first.n - 2;
+  const x1 = Math.min(Math.max(last.n + 14, (g.planLine || 0) + 5, (g.tr || 0) + 5), last.n + 400);
+  const yMin = Math.floor(Math.min(s.goal, ...p.map(x => x.w)) - 1), yMax = Math.ceil(Math.max(s.goal, ...p.map(x => x.w)) + 1);
+  const X = n => m.l + (n - x0) / (x1 - x0) * (W - m.l - m.r);
+  const Y = w => m.t + (yMax - w) / (yMax - yMin) * (H - m.t - m.b);
+  const o = [], ink = "currentColor", acc = "#ff4a1c";
+  const ys = (yMax - yMin) <= 8 ? 1 : (yMax - yMin) <= 20 ? 2 : 5;
+  for (let w = Math.ceil(yMin / ys) * ys; w <= yMax; w += ys)
+    o.push(`<line x1="${m.l}" x2="${W - m.r}" y1="${Y(w)}" y2="${Y(w)}" stroke="${ink}" opacity=".08"/>`,
+           `<text x="${m.l - 6}" y="${Y(w) + 4}" text-anchor="end" font-size="12" fill="${ink}" opacity=".55">${w}</text>`);
+  const span = x1 - x0, per = Math.max(1, Math.floor((W - m.l - m.r) / 64));
+  const xs = [7, 14, 28, 56, 91].find(v => span / v <= per) || 182;
+  for (let t = nextMonday(x0); t <= x1; t += xs)
+    o.push(`<text x="${X(t)}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${ink}" opacity=".55">${fd(t, { day: "2-digit", month: "2-digit" })}</text>`);
+  o.push(`<line x1="${m.l}" x2="${W - m.r}" y1="${Y(s.goal)}" y2="${Y(s.goal)}" stroke="${ink}" stroke-width="1.5" stroke-dasharray="6 5"/>`,
+         `<text x="${m.l + 6}" y="${Y(s.goal) + 16}" font-size="13" font-weight="600" fill="${ink}">Ziel ${fmt(s.goal)} kg</text>`);
+  if (g.planLine) {
+    o.push(`<line x1="${X(first.n)}" y1="${Y(first.w)}" x2="${X(g.planLine)}" y2="${Y(s.goal)}" stroke="${ink}" opacity=".35" stroke-width="1.5" stroke-dasharray="2 4"/>`);
+    const mid = first.n + (g.planLine - first.n) * 0.62, mw = first.w + (s.goal - first.w) * 0.62;
+    o.push(`<text x="${X(mid) + 6}" y="${Y(mw) - 8}" font-size="12" fill="${ink}" opacity=".6">Plan ${fmt(g.weekly, 1)} kg/Woche</text>`);
+  }
+  if (g.tr)
+    o.push(`<line x1="${X(g.t.last)}" y1="${Y(g.t.at(g.t.last))}" x2="${X(g.tr)}" y2="${Y(s.goal)}" stroke="${acc}" stroke-width="2" stroke-dasharray="6 5"/>`,
+           `<circle cx="${X(g.tr)}" cy="${Y(s.goal)}" r="5" fill="${acc}"/>`,
+           `<text x="${Math.min(X(g.tr), W - m.r - 4)}" y="${Y(s.goal) - 10}" text-anchor="end" font-size="13" font-weight="600" fill="${acc}">Trend: ${fd(g.tr, { day: "2-digit", month: "2-digit" })}</text>`);
+  if (p.length > 1) o.push(`<polyline fill="none" stroke="${acc}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${p.map(x => `${X(x.n)},${Y(x.avg)}`).join(" ")}"/>`);
+  for (const x of p) o.push(`<circle cx="${X(x.n)}" cy="${Y(x.w)}" r="3.5" fill="var(--soft)"><title>${fd(x.n)}: ${fmt(x.w)} kg (Ø ${fmt(x.avg)} kg)</title></circle>`);
+  if (p.length > 1) o.push(`<text x="${Math.min(X(last.n) + 6, W - 60)}" y="${Y(last.avg) - 8}" font-size="13" font-weight="600" fill="${acc}">Ø 7 Tage</text>`);
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = o.join("");
+}
+function renderWeeks(p) {
+  const map = new Map();
+  for (const x of p) { const w = isoWeek(x.n); if (!map.has(w.mon)) map.set(w.mon, { ...w, v: [] }); map.get(w.mon).v.push(x.w); }
+  let prev = null;
+  const rows = [...map.values()].sort((a, b) => a.mon - b.mon).map(w => {
+    const a = w.v.reduce((s, v) => s + v, 0) / w.v.length, d = prev === null ? null : a - prev; prev = a;
+    return `<tr><td>KW ${w.wk} <span class="hint">${fd(w.mon, { day: "2-digit", month: "2-digit" })}</span></td><td>${w.v.length}</td><td>${fmt(a)} kg</td><td>${d === null ? "–" : `<span class="${d < 0 ? "dn" : "up"}">${sign(d)}${fmt(Math.abs(d))}</span>`}</td></tr>`;
+  }).reverse();
+  $("weeks").innerHTML = `<tr><th>Woche</th><th>Mess.</th><th>Ø</th><th>Vorwoche</th></tr>` + (rows.join("") || `<tr><td colspan="4" class="hint">–</td></tr>`);
+}
+function renderEntries(p) {
+  const r = p.slice().reverse();
+  const rows = r.map((x, i) => {
+    const o = r[i + 1], d = o ? x.w - o.w : null;
+    return `<tr><td>${fd(x.n, { weekday: "short", day: "2-digit", month: "2-digit", year: "2-digit" })}</td><td><b>${fmt(x.w)}</b></td><td>${d === null ? "" : `<span class="${d < 0 ? "dn" : "up"}">${sign(d)}${fmt(Math.abs(d))}</span>`}</td>` +
+      `<td><button type="button" class="ghost" data-edit="${x.d}">Ändern</button> <button type="button" class="ghost" data-del="${x.d}" aria-label="Löschen">✕</button></td></tr>`;
+  });
+  $("entries").innerHTML = `<tr><th>Datum</th><th>kg</th><th>Δ</th><th></th></tr>` + (rows.join("") || `<tr><td colspan="4" class="hint">–</td></tr>`);
+}
+function renderBackup() {
+  const lb = D.lastBackup, age = lb ? todayN() - dn(lb) : null, has = Object.keys(D.entries).length > 1;
+  $("backupInfo").textContent = lb ? `Letzte Sicherung: ${fd(dn(lb))}` : "Noch keine Sicherung gespeichert.";
+  const due = has && (age === null || age >= 14);
+  $("nudge").style.display = due ? "flex" : "none";
+  $("nudgeTxt").textContent = lb ? `Letzte Sicherung vor ${age} Tagen.` : "Deine Daten sind noch nicht gesichert.";
+}
+function fillSettings() {
+  const s = S();
+  $("sH").value = fmt(s.height, 0); $("sA").value = s.age; $("sX").value = s.sex; $("sG").value = fmt(s.goal); $("sP").value = s.planStart;
+  setSel($("sAct"), s.activity); setSel($("sD"), s.deficit);
+}
+function setSel(el, v) {
+  let o = [...el.options].find(x => Math.abs(parseFloat(x.value) - v) < 1e-9);
+  if (!o) { o = new Option(String(v).replace(".", ","), v); el.add(o); }
+  el.value = o.value;
+}
+function say(el, t, ok = true) { el.textContent = t; el.style.color = ok ? "" : "var(--acc)"; if (ok) setTimeout(() => { if (el.textContent === t) el.textContent = ""; }, 2600); }
+let toastTimer = 0, toastAction = null;
+function toast(t, label, action) {
+  toastAction = action || null; $("toastTxt").textContent = t;
+  $("toastBtn").textContent = label || ""; $("toastBtn").style.display = action ? "" : "none";
+  $("toast").style.display = "flex"; clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $("toast").style.display = "none"; toastAction = null; }, 6000);
+}
+$("toastBtn").addEventListener("click", () => { const a = toastAction; $("toast").style.display = "none"; toastAction = null; if (a) a(); });
+
+function showApp() {
+  const ready = !!D.settings;
+  $("setup").style.display = ready ? "none" : "block";
+  $("app").style.display = ready ? "block" : "none";
+  if (ready) { tWeek = clampW(weekOfToday()); fillSettings(); render(); }
+}
+function checkSettings(n, el) {
+  if (!(n.height >= 100 && n.height <= 250)) return say(el, "Größe prüfen", false), false;
+  if (!(n.age >= 10 && n.age <= 110)) return say(el, "Alter prüfen", false), false;
+  if (!(n.goal >= 30 && n.goal <= 300)) return say(el, "Zielgewicht prüfen", false), false;
+  if (!RX_DATE.test(n.planStart)) return say(el, "Laufplan-Start prüfen", false), false;
+  return true;
+}
+
+// ---------- Ereignisse ----------
+$("setupForm").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const n = { height: num($("uH").value), age: num($("uA").value), sex: $("uX").value, activity: parseFloat($("uAct").value),
+              goal: num($("uG").value), deficit: parseFloat($("uD").value), planStart: $("uP").value };
+  const w = num($("uW").value);
+  if (!checkSettings(n, $("uMsg"))) return;
+  if (!(w >= 30 && w <= 300)) return say($("uMsg"), "Gewicht prüfen", false);
+  D.settings = n; D.entries[isoOf(todayN())] = Math.round(w * 10) / 10;
+  if (persist()) showApp();
+});
+
+$("f").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const w = num($("w").value || $("w").placeholder), d = $("d").value;
+  if (!RX_DATE.test(d)) return say($("msg"), "Bitte ein Datum wählen.", false);
+  if (!(w >= 30 && w <= 300)) return say($("msg"), "Bitte ein Gewicht zwischen 30 und 300 kg eingeben.", false);
+  const old = D.entries[d], v = Math.round(w * 10) / 10;
+  D.entries[d] = v;
+  if (!persist()) return;
+  $("w").value = "";
+  render();
+  say($("msg"), old !== undefined ? `${fmt(v)} kg gespeichert (vorher ${fmt(old)} kg).` : `${fmt(v)} kg gespeichert.`);
+});
+function step(delta) {
+  const base = num($("w").value || $("w").placeholder);
+  $("w").value = fmt(Math.round(((isNaN(base) ? 80 : base) + delta) * 10) / 10);
+}
+$("minus").addEventListener("click", () => step(-0.1));
+$("plus").addEventListener("click", () => step(0.1));
+
+$("entries").addEventListener("click", ev => {
+  const ed = ev.target.closest("[data-edit]"), del = ev.target.closest("[data-del]");
+  if (ed) {
+    const d = ed.dataset.edit;
+    $("d").value = d; $("w").value = fmt(D.entries[d]);
+    window.scrollTo({ top: 0, behavior: "smooth" }); $("w").focus();
+  }
+  if (del) {
+    if (!del.classList.contains("arm")) {
+      for (const b of document.querySelectorAll("#entries button.arm")) { b.classList.remove("arm"); b.textContent = "✕"; }
+      del.classList.add("arm"); del.textContent = "Löschen?"; return;
+    }
+    const d = del.dataset.del, w = D.entries[d];
+    delete D.entries[d];
+    if (persist()) { render(); toast(`Eintrag ${fd(dn(d))} gelöscht`, "Rückgängig", () => { D.entries[d] = w; if (persist()) render(); }); }
+  }
+});
+
+$("sessions").addEventListener("click", ev => {
+  const b = ev.target.closest("button.tick"); if (!b) return;
+  const row = b.closest(".ses"), id = sid(tWeek, row.dataset.k), x = D.training[id] || {};
+  const v = num(row.querySelector("input").value);
+  D.training[id] = x.done ? { done: false, km: null } : { done: true, km: v > 0 && v < 100 ? Math.round(v * 10) / 10 : null };
+  if (persist()) renderTraining(true);
+});
+$("sessions").addEventListener("change", ev => {
+  const inp = ev.target; if (inp.tagName !== "INPUT") return;
+  const id = sid(tWeek, inp.closest(".ses").dataset.k), x = D.training[id] || {};
+  if (!inp.value.trim()) { if (x.done) { D.training[id] = { done: true, km: null }; if (persist()) renderTraining(true); } return; }
+  const v = num(inp.value);
+  if (!(v > 0 && v < 100)) return toast("Bitte km zwischen 0 und 100 eingeben.");
+  D.training[id] = { done: true, km: Math.round(v * 10) / 10 };
+  if (persist()) renderTraining(true);
+});
+$("tPrev").addEventListener("click", () => { tWeek = clampW(tWeek - 1); renderTraining(true); });
+$("tNext").addEventListener("click", () => { tWeek = clampW(tWeek + 1); renderTraining(true); });
+$("tNow").addEventListener("click", () => { tWeek = clampW(weekOfToday()); renderTraining(true); });
+
+$("sf").addEventListener("submit", ev => {
+  ev.preventDefault();
+  const n = { height: num($("sH").value), age: num($("sA").value), sex: $("sX").value, activity: parseFloat($("sAct").value),
+              goal: num($("sG").value), deficit: parseFloat($("sD").value), planStart: $("sP").value };
+  if (!checkSettings(n, $("sMsg"))) return;
+  D.settings = n;
+  if (persist()) { tWeek = clampW(weekOfToday()); render(); say($("sMsg"), "Gespeichert."); }
+});
+
+$("copyCsv").addEventListener("click", async () => {
+  const lines = ["Datum;Gewicht (kg)", ...series().map(x => `${fd(x.n)};${fmt(x.w)}`)];
+  try { await navigator.clipboard.writeText(lines.join("\n")); say($("copyMsg"), "Kopiert – z. B. in Excel einfügen."); }
+  catch (e) { say($("copyMsg"), "Kopieren wurde vom Browser abgelehnt.", false); }
+});
+
+// Sicherung speichern: am Handy über "Teilen" (z. B. in Dateien/Drive), sonst als Download
+async function exportBackup() {
+  const name = `gewichtstracker-sicherung-${isoOf(todayN())}.json`;
+  const body = JSON.stringify({ app: "gewichtstracker", version: 1, ...D, lastBackup: isoOf(todayN()) }, null, 2);
+  const file = new File([body], name, { type: "application/json" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: "Gewichtstracker-Sicherung" });
+    else {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+  } catch (e) { if (e && e.name === "AbortError") return; toast("Sicherung fehlgeschlagen."); return; }
+  D.lastBackup = isoOf(todayN());
+  if (persist()) { renderBackup(); toast("Sicherung erstellt."); }
+}
+for (const b of document.querySelectorAll(".exportBtn")) b.addEventListener("click", exportBackup);
+
+// Sicherung laden (auch die gewicht_daten.json der PC-Version)
+for (const inp of document.querySelectorAll(".importFile")) inp.addEventListener("change", async () => {
+  const f = inp.files && inp.files[0]; inp.value = "";
+  if (!f) return;
+  let x;
+  try { x = clean(JSON.parse(await f.text())); } catch (e) { return toast("Die Datei ist keine gültige Sicherung."); }
+  const n = Object.keys(x.entries).length;
+  if (!x.settings && !n) return toast("In der Datei wurden keine Daten gefunden.");
+  const apply = () => {
+    if (!x.settings) x.settings = D.settings || { ...DEF, planStart: isoOf(nextMonday(todayN())) };
+    D = x; if (persist()) { showApp(); toast(`${n} Einträge geladen.`); }
+  };
+  if (D.settings || Object.keys(D.entries).length) toast(`${n} Einträge laden und aktuelle Daten ersetzen?`, "Ersetzen", apply);
+  else apply();
+});
+
+$("wipe").addEventListener("click", ev => {
+  const b = ev.currentTarget;
+  if (!b.classList.contains("arm")) { b.classList.add("arm"); b.textContent = "Wirklich alles löschen?"; setTimeout(() => { b.classList.remove("arm"); b.textContent = "Alle Daten löschen"; }, 5000); return; }
+  b.classList.remove("arm"); b.textContent = "Alle Daten löschen";
+  const old = D; D = clean(null);
+  if (persist()) { showApp(); toast("Alle Daten gelöscht.", "Rückgängig", () => { D = old; if (persist()) showApp(); }); }
+});
+
+// ---------- Start ----------
+$("d").value = isoOf(todayN());
+$("uP").value = isoOf(nextMonday(todayN()));
+showApp();
+new ResizeObserver(() => { if (D.settings) drawChart(); }).observe($("chartBox"));
+window.addEventListener("storage", e => { if (e.key === KEY) { D = load(); showApp(); } });
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+</script>
+</body>
+</html>
